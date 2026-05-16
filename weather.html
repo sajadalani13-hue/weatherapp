@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>تطبيق الطقس الاحترافي</title>
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --text:#111;
+  --text-inv:#fff;
+  --card:rgba(255,255,255,0.12);
+  --accent:#4fa3ff;
+  --ok:#24c27a;
+  --warn:#ffb347;
+  --hot:#ff6b6b;
+  --cool:#4fa3ff;
+  --cold:#90e0ef;
+  --muted:#a1a1aa;
+  font-family:'Almarai',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  background:#0b0f13;
+  color:var(--text-inv);
+  transition:background .6s,color .4s;
+  background:radial-gradient(circle at top,#18202a 0%,#0b0f13 100%);
+}
+.wrap{max-width:960px;margin:40px auto;padding:20px}
+header{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  justify-content:space-between;
+  flex-wrap:wrap;
+  background:rgba(255,255,255,0.05);
+  border:1px solid rgba(255,255,255,0.1);
+  border-radius:16px;
+  padding:18px 20px;
+  backdrop-filter:blur(10px);
+  box-shadow:0 8px 20px rgba(0,0,0,.3)
+}
+h1{
+  margin:0;
+  font-size:24px;
+  font-weight:800;
+  color:#fff;
+}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+input[type=text]{
+  padding:12px 14px;
+  border-radius:12px;
+  border:1px solid #2b3542;
+  min-width:240px;
+  background:#10161c;
+  color:#fff;
+  outline:none;
+  font-size:15px;
+}
+button{
+  padding:12px 18px;
+  border-radius:12px;
+  border:0;
+  background:var(--accent);
+  color:#fff;
+  font-weight:600;
+  cursor:pointer;
+  transition:.25s;
+}
+button.secondary{
+  background:transparent;
+  border:1px solid rgba(255,255,255,.25);
+}
+button:hover{opacity:.9;transform:translateY(-2px)}
+main{margin-top:24px}
+.card{
+  position:relative;
+  overflow:hidden;
+  border-radius:18px;
+  padding:24px;
+  background:rgba(255,255,255,0.08);
+  backdrop-filter:blur(12px);
+  box-shadow:0 12px 35px rgba(0,0,0,.4);
+  animation:fadein .8s ease;
+}
+@keyframes fadein{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+body.light .card{background:rgba(255,255,255,.85);color:#111}
+.card-content{position:relative;z-index:2}
+canvas.bg{position:absolute;inset:0;width:100%;height:100%;z-index:1;border-radius:18px;pointer-events:none}
+.row{display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center}
+.big-temp{font-size:68px;font-weight:800;margin:.4rem 0;color:#fff}
+.meta{color:#e2e8f0;font-weight:500}
+.meta small{color:var(--muted)}
+.kv{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.kv span{background:rgba(0,0,0,.25);padding:8px 12px;border-radius:10px;font-size:14px}
+body.light .kv span{background:rgba(255,255,255,.3)}
+.forecast{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-top:18px}
+.day{
+  background:rgba(255,255,255,.08);
+  border-radius:12px;
+  padding:14px;
+  text-align:center;
+  transition:.3s;
+}
+.day:hover{background:rgba(255,255,255,.15);transform:translateY(-4px)}
+body.light .day{background:rgba(0,0,0,.08)}
+.day strong{display:block;margin-bottom:6px;font-weight:700}
+.day img{width:46px;height:46px}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+footer{margin-top:24px;text-align:center;color:#cbd5e1;font-size:14px;opacity:.8}
+.loader{
+  display:none;
+  margin:30px auto;
+  border:6px solid rgba(255,255,255,.25);
+  border-top-color:#fff;
+  border-radius:50%;
+  width:64px;height:64px;
+  animation:spin 1s linear infinite
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.toast{position:fixed;inset-inline:0;top:12px;display:flex;justify-content:center;z-index:9999}
+.toast .msg{
+  background:#111;
+  color:#fff;
+  padding:12px 16px;
+  border:1px solid #333;
+  border-radius:12px;
+  box-shadow:0 6px 18px rgba(0,0,0,.35);
+  font-size:15px;
+}
+body.light .toast .msg{background:#fff;color:#111;border-color:#ddd}
+@media(max-width:720px){
+  .big-temp{font-size:54px}
+  header{flex-direction:column;align-items:flex-start}
+}
+</style>
+</head>
+<body class="dark">
+<div class="wrap">
+  <header>
+    <h1>🌤️ تطبيق الطقس الاحترافي</h1>
+    <div class="controls">
+      <input id="cityInput" type="text" placeholder="اكتب اسم المدينة..." aria-label="City"/>
+      <button id="searchBtn">بحث</button>
+      <button id="geoBtn" class="secondary">📍 موقعي</button>
+      <button id="themeBtn" class="secondary">🌓 الوضع</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="toast" class="toast" style="display:none;"><div class="msg" id="toastMsg"></div></div>
+    <div id="loader" class="loader"></div>
+    <section class="card" id="card" style="display:none;">
+      <canvas id="bg" class="bg"></canvas>
+      <div class="card-content">
+        <div class="row">
+          <div>
+            <div id="cityName" style="font-weight:700;font-size:19px;">--</div>
+            <div id="desc" class="meta"><small>--</small></div>
+          </div>
+          <div style="text-align:center">
+            <div id="temp" class="big-temp">--°C</div>
+            <div id="feels" class="meta">يشعر كأنه --°C</div>
+          </div>
+        </div>
+
+        <div class="kv">
+          <span>الرطوبة: <b id="humidity">--</b>%</span>
+          <span>الرياح: <b id="wind">--</b> م/ث</span>
+          <span>الضغط: <b id="pressure">--</b> hPa</span>
+        </div>
+
+        <h3 style="margin:18px 0 10px">توقعات الأيام القادمة</h3>
+        <div id="forecast" class="forecast"></div>
+
+        <div class="toolbar">
+          <button id="shareBtn" class="secondary">📤 مشاركة الحالة</button>
+          <button id="resetBtn" class="secondary">🔁 إعادة ضبط</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>تم التصميم بواسطة سجاد عرفان © 2025</footer>
+</div>
+
+<script>
+const API_KEY='04023b0b3c19239d8f956fdbfbad3e96';
+const $=id=>document.getElementById(id);
+const cityInput=$('cityInput'),searchBtn=$('searchBtn'),geoBtn=$('geoBtn'),themeBtn=$('themeBtn'),card=$('card'),loader=$('loader'),forecastEl=$('forecast'),toast=$('toast'),toastMsg=$('toastMsg');
+function showToast(msg,ms=2200){toastMsg.textContent=msg;toast.style.display='flex';setTimeout(()=>toast.style.display='none',ms);}
+function saveCity(c){localStorage.setItem('lastCity',c);}
+function getSavedCity(){return localStorage.getItem('lastCity')||'Baghdad';}
+function saveTheme(isLight){localStorage.setItem('themeLight',isLight?'1':'0');}
+function loadTheme(){const v=localStorage.getItem('themeLight')==='1';document.body.classList.toggle('light',v);document.body.classList.toggle('dark',!v);}
+async function fetchJSON(url){const res=await fetch(url);if(!res.ok)throw new Error('HTTP '+res.status);return res.json();}
+function showLoader(on){loader.style.display=on?'block':'none';}
+async function getForecastByCity(city){showLoader(true);try{const url=`https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${API_KEY}&units=metric&lang=ar`;const data=await fetchJSON(url);renderAll(data);saveCity(city);}catch(e){showToast('تعذر جلب البيانات');}finally{showLoader(false);}}
+async function getForecastByCoords(lat,lon){showLoader(true);try{const url=`https://api.openweathermap.org/data/2.5/forecast?lat=${lat}&lon=${lon}&appid=${API_KEY}&units=metric&lang=ar`;const data=await fetchJSON(url);renderAll(data);saveCity(data.city.name);}catch(e){showToast('تعذر جلب الموقع');}finally{showLoader(false);}}
+function applyTempTheme(t){let bg;if(t>=35)bg='linear-gradient(180deg,#3a0a0a 0%,#0b0f13 100%)';else if(t>=25)bg='linear-gradient(180deg,#2a1b08 0%,#0b0f13 100%)';else if(t>=15)bg='linear-gradient(180deg,#0b2140 0%,#0b0f13 100%)';else bg='linear-gradient(180deg,#06212b 0%,#0b0f13 100%)';document.body.style.background=bg;}
+const canvas=$('bg'),ctx=canvas.getContext('2d',{alpha:true});let W=0,H=0,animId=null;
+function fitCanvas(){const r=card.getBoundingClientRect();canvas.width=Math.max(1,r.width);canvas.height=Math.max(1,r.height);W=canvas.width;H=canvas.height;}
+window.addEventListener('resize',()=>{cancelAnimationFrame(animId);fitCanvas();if(currentRenderer)currentRenderer.start();});
+class CloudsRenderer{constructor(){this.clouds=Array.from({length:14},()=>({x:Math.random()*W,y:Math.random()*H*0.6,r:40+Math.random()*55,s:0.03+Math.random()*0.04,o:0.08+Math.random()*0.12}));}
+drawCloud(x,y,r,o){const g=ctx.createRadialGradient(x,y,r*0.4,x,y,r);g.addColorStop(0,`rgba(255,255,255,${o})`);g.addColorStop(1,'rgba(255,255,255,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x+r*0.8,y,r*0.9,0,Math.PI*2);ctx.fill();}
+start(){const loop=()=>{ctx.clearRect(0,0,W,H);this.clouds.forEach(c=>{this.drawCloud(c.x,c.y,c.r,c.o);c.x+=c.s;if(c.x-c.r*2>W)c.x=-c.r*2;});animId=requestAnimationFrame(loop);};loop();}}
+class RainRenderer{constructor(){this.drops=Array.from({length:120},()=>({x:Math.random()*W,y:Math.random()*H,l:8+Math.random()*12,s:0.6+Math.random()*0.8}));}
+start(){const loop=()=>{ctx.clearRect(0,0,W,H);ctx.strokeStyle='rgba(180,200,255,0.5)';ctx.lineWidth=1;ctx.beginPath();this.drops.forEach(d=>{ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-1,d.y+d.l);d.y+=d.l*d.s*0.35;d.x-=0.15;if(d.y>H){d.y=-10;d.x=Math.random()*W;}});ctx.stroke();animId=requestAnimationFrame(loop);};loop();}}
+class SnowRenderer{constructor(){this.flakes=Array.from({length:80},()=>({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.2,s:0.2+Math.random()*0.4,drift:Math.random()*0.6}));this.t=0;}
+start(){const loop=()=>{ctx.clearRect(0,0,W,H);this.t+=0.003;this.flakes.forEach(f=>{ctx.fillStyle='rgba(255,255,255,0.85)';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();f.y+=f.s;f.x+=Math.sin(this.t+f.y*0.02)*f.drift*0.2;if(f.y>H){f.y=-5;f.x=Math.random()*W;}});animId=requestAnimationFrame(loop);};loop();}}
+let currentRenderer=null;
+function setScene(main){cancelAnimationFrame(animId);fitCanvas();const m=(main||'').toLowerCase();if(m.includes('rain'))currentRenderer=new RainRenderer();else if(m.includes('snow'))currentRenderer=new SnowRenderer();else currentRenderer=new CloudsRenderer();currentRenderer.start();}
+function renderAll(data){
+  card.style.display='block';
+  const now=data.list[0];
+  const t=Math.round(now.main.temp);
+  $('cityName').textContent=`${data.city.name}, ${data.city.country}`;
+  $('desc').innerHTML=`<small>${now.weather[0].description}</small>`;
+  $('temp').textContent=`${t}°C`;
+  $('feels').textContent=`يشعر كأنه ${Math.round(now.main.feels_like)}°C`;
+  $('humidity').textContent=now.main.humidity;
+  $('wind').textContent=now.wind.speed;
+  $('pressure').textContent=now.main.pressure;
+  applyTempTheme(t);
+  setScene(now.weather[0].main||'');
+  const byDay={};
+  data.list.forEach(item=>{
+    const d=new Date(item.dt*1000);
+    const key=d.toLocaleDateString('ar-EG',{weekday:'short'});
+    if(!byDay[key])byDay[key]=item;
+  });
+  const items=Object.entries(byDay).slice(1,6);
+  forecastEl.innerHTML='';
+  items.forEach(([day,it])=>{
+    const el=document.createElement('div');
+    el.className='day';
+    el.innerHTML=`<strong>${day}</strong><div style="font-size:18px;font-weight:700">${Math.round(it.main.temp)}°</div><div style="opacity:.9">${it.weather[0].description}</div>`;
+    forecastEl.appendChild(el);
+  });
+}
+searchBtn.onclick=()=>{const c=cityInput.value.trim();if(!c)return showToast('اكتب اسم المدينة');getForecastByCity(c);};
+cityInput.addEventListener('keydown',e=>{if(e.key==='Enter')searchBtn.click();});
+geoBtn.onclick=()=>{if(!navigator.geolocation)return showToast('المتصفح لا يدعم تحديد الموقع');navigator.geolocation.getCurrentPosition(pos=>getForecastByCoords(pos.coords.latitude,pos.coords.longitude),()=>showToast('تعذر الحصول على الموقع'))};
+themeBtn.onclick=()=>{const willLight=!document.body.classList.contains('light');document.body.classList.toggle('light',willLight);document.body.classList.toggle('dark',!willLight);saveTheme(willLight);};
+$('shareBtn').onclick=()=>{const txt=`${$('cityName').textContent}: ${$('temp').textContent}, ${$('desc').textContent.replace(/<[^>]*>?/gm,'')}`;navigator.clipboard.writeText(txt).then(()=>showToast('✅ تم نسخ الحالة'))};
+$('resetBtn').onclick=()=>{localStorage.removeItem('lastCity');cityInput.value='';showToast('تمت إعادة الضبط')};
+loadTheme();
+getForecastByCity(getSavedCity());
+</script>
+</body>
+</html>
